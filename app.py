@@ -32,7 +32,7 @@ with st.sidebar:
         st.markdown(f"**`{name}`**  \n{description.splitlines()[0]}")
 
 st.title("📘 Handbook Assistant")
-st.caption("Multi-agent RAG over the company handbook: researcher → writer → critic, with guardrails and a retry loop.")
+st.caption("Multi-agent RAG over pages from GitLab's public handbook: researcher → writer → critic, with guardrails and a retry loop.")
 
 for i, m in enumerate(chat):
     with st.chat_message(m["role"]):
@@ -56,7 +56,7 @@ for i, m in enumerate(chat):
                                     "answer": m["content"], "rating": m["rating"]}) + "\n")
             st.rerun()
 
-if question := st.chat_input("Ask about leave, remote work, expenses, security or onboarding"):
+if question := st.chat_input("Ask about time off, expenses, passwords, onboarding or remote work"):
     with st.spinner("Agents working…"):
         result = asyncio.run(ask(question))
     # Store the redacted question, never the raw one.

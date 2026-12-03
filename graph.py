@@ -68,7 +68,7 @@ def _items(message) -> list[dict]:
 
 
 def _numbered(evidence: list[dict]) -> str:
-    return "\n".join(f"[{i}] ({e['source']}) {e['text']}" for i, e in enumerate(evidence, 1))
+    return "\n".join(f"[{i}] {e['source']} | {e['text']}" for i, e in enumerate(evidence, 1))
 
 
 def build_graph(tools, max_attempts: int = 2):

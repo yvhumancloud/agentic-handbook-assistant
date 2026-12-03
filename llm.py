@@ -24,13 +24,13 @@ STOP = set(
 
 
 def tokens(text: str) -> list[str]:
-    words = re.findall(r"[a-z0-9]+", text.lower())
-    return [w[:-1] if w.endswith("s") and len(w) > 3 else w for w in words if w not in STOP]
+    words = re.findall(r"[a-z0-9]+", re.sub(r"\[[A-Z]+\]", " ", text).lower())  # redaction placeholders carry no meaning
+    return [w[:-1] if w.endswith("s") and len(w) > 3 else w for w in words if w not in STOP and len(w) > 1]
 
 
 class HashEmbeddings(Embeddings):
     # ponytail: bag-of-words hashing, matches words not meaning. Set EMBEDDING_MODEL for semantic search.
-    dim = 512
+    dim = 2048
 
     def embed_query(self, text: str) -> list[float]:
         v = [0.0] * self.dim
@@ -45,14 +45,15 @@ class HashEmbeddings(Embeddings):
 
 # What the mock "knows" about jargon. A real LLM does this rewrite from its own knowledge.
 SYNONYMS = {
-    "pto": "paid annual leave",
-    "vacation": "annual leave",
-    "wfh": "work remotely from home",
-    "2fa": "two-factor authentication",
-    "mfa": "two-factor authentication",
-    "maternity": "parental leave primary caregiver",
-    "paternity": "parental leave secondary caregiver",
-    "training": "learning budget courses",
+    "vacation": "PTO",
+    "holiday": "PTO",
+    "maternity": "paid parental",
+    "paternity": "paid parental",
+    "food": "meals while traveling",
+    "wfh": "home office",
+    "budget": "stipend",
+    "allowance": "stipend",
+    "joiners": "hires",
 }
 
 
@@ -75,7 +76,7 @@ def _fill_args(tool: dict, question: str) -> dict | None:
 
 
 def _evidence(text: str) -> list[tuple[str, str]]:
-    return [(n, body) for n, _, body in re.findall(r"\[(\d+)\] \((.+?)\) (.+)", text)]
+    return re.findall(r"\[(\d+)\] .+? \| (.+)", text)
 
 
 class MockChatModel(BaseChatModel):
@@ -111,15 +112,16 @@ class MockChatModel(BaseChatModel):
 
     def _writer(self, human, messages):
         """Extractive answer: the evidence sentences that best match the question, with citations."""
-        question, _, ev = human.partition("EVIDENCE:")
-        q = set(tokens(question))
+        head, _, ev = human.partition("EVIDENCE:")
+        q = set(tokens(head.partition("SEARCH QUERY:")[2]))
         scored = [
             (len(q & set(tokens(s))), s, n)
             for n, body in _evidence(ev)
             for s in re.split(r"(?<=[.!?])\s+", body)
         ]
         top = max((score for score, _, _ in scored), default=0)
-        best = [f"{s} [{n}]" for score, s, n in scored if score == top][:2] if top else []
+        # ponytail: needs 60% of the query's words in one sentence, else it stays silent and the critic fails it
+        best = [f"{s} [{n}]" for score, s, n in scored if score == top][:2] if top >= 0.6 * len(q) else []
         return AIMessage(" ".join(best))
 
     def _critic(self, human, messages):
@@ -132,8 +134,7 @@ class MockChatModel(BaseChatModel):
         return AIMessage("PASS" if grounded >= 0.9 else f"FAIL: only {grounded:.0%} of the answer is supported")
 
     def _rewriter(self, human, messages):
-        extra = [SYNONYMS[w] for w in re.findall(r"[a-z0-9]+", human.lower()) if w in SYNONYMS]
-        return AIMessage(" ".join([human, *extra]))
+        return AIMessage(re.sub(r"[A-Za-z0-9]+", lambda m: SYNONYMS.get(m.group().lower(), m.group()), human))
 
 
 def llm_name() -> str:
@@ -141,7 +142,7 @@ def llm_name() -> str:
 
 
 def embedding_name() -> str:
-    return os.getenv("EMBEDDING_MODEL") or "hash-512"
+    return os.getenv("EMBEDDING_MODEL") or "hash-2048"
 
 
 def get_llm() -> BaseChatModel:

@@ -20,16 +20,24 @@ def get_store() -> Chroma:
     )
 
 
+def plain(markdown: str) -> str:
+    """Flatten a markdown chunk to one line of prose: no heading lines, list markers or emphasis."""
+    lines = [re.sub(r"^\s*([-*+]|\d+\.)\s+", "", line) for line in markdown.splitlines() if not line.lstrip().startswith("#")]
+    return " ".join(re.sub(r"[*_`]+", "", " ".join(lines)).split())
+
+
 def ingest() -> int:
     store = get_store()
     store.reset_collection()
-    by_header = MarkdownHeaderTextSplitter([("#", "title"), ("##", "section")])
+    by_header = MarkdownHeaderTextSplitter([("#", "title"), ("##", "section"), ("###", "subsection")])
     by_size = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=50)
     docs = []
     for f in sorted((ROOT / "handbook").glob("*.md")):
         for d in by_size.split_documents(by_header.split_text(f.read_text())):
             d.metadata["source"] = f.name
-            docs.append(d)
+            d.page_content = plain(d.page_content)
+            if len(d.page_content) >= 40:  # skip heading-only fragments
+                docs.append(d)
     store.add_documents(docs)
     return len(docs)
 

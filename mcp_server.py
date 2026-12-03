@@ -18,9 +18,9 @@ if not store.get(limit=1)["ids"]:
 
 # Mock HR system. Replace with a real HRIS API client.
 EMPLOYEES = {
-    "E101": ("Rohan Mehta", 18, 10),
-    "E102": ("Asha Rao", 12, 6),
-    "E103": ("Vikram Nair", 3, 9),
+    "E101": ("Rohan Mehta", 18, 1),
+    "E102": ("Asha Rao", 12, 3),
+    "E103": ("Vikram Nair", 27, 0),
 }
 HOLIDAYS = {(1, 1): "New Year's Day", (1, 26): "Republic Day", (8, 15): "Independence Day",
             (10, 2): "Gandhi Jayanti", (12, 25): "Christmas Day"}
@@ -28,24 +28,24 @@ HOLIDAYS = {(1, 1): "New Year's Day", (1, 26): "Republic Day", (8, 15): "Indepen
 
 @mcp.tool()
 def search_handbook(query: str, k: int = 3) -> str:
-    """Search the company handbook for policy text on leave, remote work, expenses, security and onboarding.
-    Returns the most similar passages with a similarity score."""
+    """Search GitLab's public handbook for policy text on time off, leave, expenses, travel, passwords,
+    onboarding and remote work. Returns the most similar passages with a similarity score."""
     hits = store.similarity_search_with_relevance_scores(query, k=k)
     return json.dumps([
-        {"source": f"{d.metadata['source']} › {d.metadata.get('section', '')}",
-         "score": round(score, 3), "text": " ".join(d.page_content.split())}
+        {"source": " › ".join(filter(None, [d.metadata["source"], d.metadata.get("section"), d.metadata.get("subsection")])),
+         "score": round(score, 3), "text": d.page_content}
         for d, score in hits
     ])
 
 
 @mcp.tool()
-def get_leave_balance(employee_id: str) -> str:
-    """Look up how many annual and sick leave days an employee has left, by employee ID such as E102."""
+def get_time_off_taken(employee_id: str) -> str:
+    """Look up how many PTO days and sick days an employee has taken this year, by employee ID such as E102."""
     if employee_id not in EMPLOYEES:
         return json.dumps([])
-    name, annual, sick = EMPLOYEES[employee_id]
-    text = f"Employee {employee_id} ({name}) has {annual} annual leave days and {sick} sick leave days left."
-    return json.dumps([{"source": "HR API › leave balance", "text": text}])
+    name, pto, sick = EMPLOYEES[employee_id]
+    text = f"Employee {employee_id} ({name}) has taken {pto} PTO days and {sick} sick days this year."
+    return json.dumps([{"source": "HR API › time off", "text": text}])
 
 
 @mcp.tool()
