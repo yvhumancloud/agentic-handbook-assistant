@@ -70,6 +70,10 @@ def _fill_args(tool: dict, question: str) -> dict | None:
             args[name] = m.group().upper()
         elif name == "year" and (m := re.search(r"\b20\d\d\b", question)):
             args[name] = int(m.group())
+        elif name == "request_id" and (m := re.search(r"request\s*#?\s*(\d+)", question, re.I)):
+            args[name] = int(m.group(1))
+        elif name == "decision" and (m := re.search(r"\b(approve|reject)", question, re.I)):
+            args[name] = m.group(1).lower()
         else:
             return None
     return args
@@ -103,10 +107,16 @@ class MockChatModel(BaseChatModel):
             return AIMessage("Research complete.")
         q = set(tokens(question))
         callable_ = [(t, a) for t in self.bound if (a := _fill_args(t, question)) is not None]
-        picked = [(t, a) for t, a in callable_ if q & set(tokens(t["name"].replace("_", " ") + " " + t["description"]))]
+        if re.search(r"\b[EH]\d{3}\b", question):  # asking about a named employee: self-service tools don't apply
+            callable_ = [(t, a) for t, a in callable_ if "_my_" not in t["name"]]
+        # Always search; tools that read or change HR data need two words in common with the question.
+        picked = [
+            (t, a) for t, a in callable_
+            if "query" in a or len(q & set(tokens(t["name"].replace("_", " ") + " " + t["description"]))) >= 2
+        ]
         calls = [
             {"name": t["name"], "args": a, "id": f"call_{i}", "type": "tool_call"}
-            for i, (t, a) in enumerate(picked or callable_[:1])
+            for i, (t, a) in enumerate(picked)
         ]
         return AIMessage("", tool_calls=calls)
 
@@ -149,7 +159,9 @@ def get_llm() -> BaseChatModel:
     if name := os.getenv("LLM_MODEL"):
         from langchain.chat_models import init_chat_model
 
-        return init_chat_model(name, temperature=0)
+        # Thinking is off for local models: each question makes 4-6 calls and the latency adds up.
+        extra = {"reasoning": False} if name.startswith("ollama:") else {}
+        return init_chat_model(name, temperature=0, **extra)
     return MockChatModel()
 
 

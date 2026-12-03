@@ -1,4 +1,5 @@
 """Tiny eval: does the answer contain the expected fact? Run with and without the retry loop.
+Questions are asked as the HR user H001 and none of them change data.
 
     uv run python eval.py
 """
@@ -35,7 +36,7 @@ CASES = [
 
 
 async def run(max_attempts: int) -> list[bool]:
-    return [expected.lower() in (await ask(q, max_attempts))["answer"].lower() for q, expected in CASES]
+    return [expected.lower() in (await ask(q, "H001", max_attempts=max_attempts))["answer"].lower() for q, expected in CASES]
 
 
 async def main():
