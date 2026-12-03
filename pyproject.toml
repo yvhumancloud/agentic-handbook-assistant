@@ -1,0 +1,19 @@
+[project]
+name = "agentic-handbook-assistant"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+    "langchain>=1.5.2",
+    "langchain-chroma>=1.2.0",
+    "langchain-mcp-adapters>=0.3.2",
+    "langchain-text-splitters>=1.2.0",
+    "langgraph>=1.2.25",
+    "mcp>=1.30.0",
+    "streamlit>=1.68.0",
+]
+
+[dependency-groups]
+dev = [
+    "imageio-ffmpeg>=0.8.2",
+    "playwright>=1.65.3",
+]

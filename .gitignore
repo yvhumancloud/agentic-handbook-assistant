@@ -1,0 +1,6 @@
+.venv/
+.chroma/
+__pycache__/
+feedback.jsonl
+demo/raw/
+.DS_Store
