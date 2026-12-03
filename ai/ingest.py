@@ -1,11 +1,14 @@
-"""Chunk the handbook, embed it, and persist it in a local Chroma vector store."""
+"""Chunk the handbook, embed it, and persist it in a local Chroma vector store.
+
+    uv run python -m ai.ingest
+"""
 import re
 from pathlib import Path
 
 from langchain_chroma import Chroma
 from langchain_text_splitters import MarkdownHeaderTextSplitter, RecursiveCharacterTextSplitter
 
-from llm import embedding_name, get_embeddings
+from .llm import embedding_name, get_embeddings
 
 ROOT = Path(__file__).parent
 

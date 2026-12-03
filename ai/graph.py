@@ -21,18 +21,23 @@ from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_mcp_adapters.tools import load_mcp_tools
 from langgraph.graph import END, START, StateGraph
 
-import db
-from guardrails import injection_reason, redact
-from ingest import ROOT
-from llm import get_llm
+from backend import hr
 
-MIN_SCORE = float(os.getenv("MIN_SCORE", "0.25"))  # retrieval hits below this similarity are discarded
+from .guardrails import injection_reason, redact
+from .ingest import ROOT
+from .llm import get_llm
+
+# Retrieval hits below this similarity are discarded. Scores depend on the embedding model:
+# 0.25 suits the hashing mock, 0.55 suits nomic-embed-text. Re-tune for any other model.
+MIN_SCORE = float(os.getenv("MIN_SCORE") or (0.55 if os.getenv("EMBEDDING_MODEL") else 0.25))
 REFUSAL = "I can't help with that request."
 NOT_FOUND = "I couldn't find this in the handbook or HR systems, so I won't guess. Please check with HR."
 
 RESEARCHER = (
     "[role:researcher] You gather evidence for an HR question or carry out an HR action. Call every tool "
-    "that could help, using only the tools provided. Do not answer policy questions yourself. To apply for "
+    "that could help, using only the tools provided. Always search the handbook when the question is about "
+    "policy, entitlements or limits, even if you also look up the user's own records. Do not answer policy "
+    "questions yourself. To apply for "
     "leave, call the drafting tool with exact ISO dates. If the user has not given the details an action "
     "needs, ask for them in one short question instead of calling a tool. {context}"
 )
@@ -94,8 +99,9 @@ def build_graph(tools, context: str = "", max_attempts: int = 2):
         evidence = [e for e in retrieved if e.get("score", 1.0) >= MIN_SCORE]
         step = {"evidence": evidence, "retrieved": retrieved, "verdict": "", "attempts": s["attempts"] + 1}
         reply = str(out["messages"][-1].content).strip()
-        # Guardrail: the researcher may only speak to the user directly to ask one short question.
-        if not calls and reply.endswith("?") and len(reply) < 300:
+        # Guardrail: the researcher may only speak to the user directly to ask for missing details,
+        # and only when it used no tools. Anything else goes through the writer and the critic.
+        if not calls and "?" in reply and len(reply) < 400:
             return {**step, "answer": reply, "verdict": "CLARIFY", "trace": ["**researcher** asked for missing details"]}
         return {**step, "trace": [f"**researcher** (attempt {s['attempts'] + 1}) called {', '.join(calls) or 'no tools'} "
                                   f"and kept {len(evidence)} of {len(retrieved)} results (similarity ≥ {MIN_SCORE})"]}
@@ -148,8 +154,8 @@ def build_graph(tools, context: str = "", max_attempts: int = 2):
 def _client(user_id: str) -> MultiServerMCPClient:
     # The signed-in user reaches the tool server through its environment, not through the model.
     return MultiServerMCPClient({"hr": {
-        "command": sys.executable, "args": [str(ROOT / "mcp_server.py")], "transport": "stdio",
-        "env": {**os.environ, "HR_USER": user_id},
+        "command": sys.executable, "args": ["-m", "ai.mcp_server"], "transport": "stdio",
+        "env": {**os.environ, "HR_USER": user_id, "PYTHONPATH": str(ROOT.parent)},
     }})
 
 
@@ -158,7 +164,7 @@ async def discover_tools(user_id: str) -> list[tuple[str, str]]:
 
 
 async def ask(question: str, user_id: str, history: list[tuple[str, str]] = (), max_attempts: int = 2) -> State:
-    me = db.user(user_id)
+    me = hr.user(user_id)
     context = f"Today is {date.today():%A %Y-%m-%d}. The signed-in user is {me['name']} ({me['id']}, {me['role']})."
     async with _client(user_id).session("hr") as session:
         tools = await load_mcp_tools(session)  # tool discovery: nothing about the tools is hard-coded here

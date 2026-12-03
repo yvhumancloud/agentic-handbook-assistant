@@ -66,7 +66,7 @@ def _fill_args(tool: dict, question: str) -> dict | None:
             args[name] = question
         elif name in ("start", "end") and len(dates) >= 2:
             args[name] = dates[name == "end"]
-        elif name == "employee_id" and (m := re.search(r"\bE\d{3}\b", question, re.I)):
+        elif name == "employee_id" and (m := re.search(r"\b[AEHM]\d{3}\b", question, re.I)):
             args[name] = m.group().upper()
         elif name == "year" and (m := re.search(r"\b20\d\d\b", question)):
             args[name] = int(m.group())
@@ -107,7 +107,7 @@ class MockChatModel(BaseChatModel):
             return AIMessage("Research complete.")
         q = set(tokens(question))
         callable_ = [(t, a) for t in self.bound if (a := _fill_args(t, question)) is not None]
-        if re.search(r"\b[EH]\d{3}\b", question):  # asking about a named employee: self-service tools don't apply
+        if re.search(r"\b[AEHM]\d{3}\b", question):  # asking about a named employee: self-service tools don't apply
             callable_ = [(t, a) for t, a in callable_ if "_my_" not in t["name"]]
         # Always search; tools that read or change HR data need two words in common with the question.
         picked = [

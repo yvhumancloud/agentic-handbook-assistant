@@ -1,7 +1,9 @@
 .venv/
-.chroma/
 __pycache__/
-feedback.jsonl
-demo/raw/
 .DS_Store
-hr.db
+ai/.chroma/
+backend/hr.db
+demo/raw/
+web/node_modules/
+web/dist/
+web/.astro/
