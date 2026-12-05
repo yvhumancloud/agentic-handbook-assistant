@@ -7,6 +7,7 @@ import Dashboard from "./Dashboard";
 import Holidays from "./Holidays";
 import Leave from "./Leave";
 import People from "./People";
+import { Avatar, Icon, Logo } from "./ui";
 
 const LINKS = [
   { page: "dashboard", href: "/", label: "Dashboard", roles: ["employee", "manager", "hr", "admin"] },
@@ -16,7 +17,7 @@ const LINKS = [
   { page: "holidays", href: "/holidays/", label: "Holidays", roles: ["employee", "manager", "hr", "admin"] },
   { page: "assistant", href: "/assistant/", label: "Assistant", roles: ["employee", "manager", "hr", "admin"] },
   { page: "admin", href: "/admin/", label: "Admin", roles: ["admin"] },
-];
+] as const;
 
 export default function App(props: { page: string }) {
   const [me, setMe] = createSignal<User | null>(null);
@@ -27,27 +28,34 @@ export default function App(props: { page: string }) {
     await api("/logout", {});
     location.href = "/login/";
   };
-  const allowed = (user: User) => LINKS.some((l) => l.page === props.page && l.roles.includes(user.role));
+  const allowed = (user: User) => LINKS.some((l) => l.page === props.page && (l.roles as readonly string[]).includes(user.role));
 
   return (
     <Show when={me()} fallback={<p class="muted pad">Loading…</p>}>
       {(user) => (
         <div class="shell">
-          <nav aria-label="Main">
-            <strong class="brand">HR Portal</strong>
-            <For each={LINKS.filter((l) => l.roles.includes(user().role))}>
-              {(l) => (
-                <a href={l.href} aria-current={l.page === props.page ? "page" : undefined}>
-                  {l.label}
-                </a>
-              )}
-            </For>
+          <nav class="side" aria-label="Main">
+            <div class="brand"><Logo /><strong>HR Portal</strong></div>
+            <div class="links">
+              <For each={LINKS.filter((l) => (l.roles as readonly string[]).includes(user().role))}>
+                {(l) => (
+                  <a href={l.href} aria-current={l.page === props.page ? "page" : undefined}
+                    ref={(el) => { if (l.page === props.page) onSettled(() => el.scrollIntoView({ block: "nearest", inline: "center" })); }}>
+                    <Icon name={l.page} />
+                    {l.label}
+                  </a>
+                )}
+              </For>
+            </div>
             <div class="who">
-              <span>{user().name}</span>
-              <span class="muted">
-                {ROLE_LABEL[user().role]} · {user().team}
-              </span>
-              <button type="button" onClick={signOut}>Sign out</button>
+              <Avatar name={user().name} />
+              <div class="who-text">
+                <span class="who-name">{user().name}</span>
+                <span class="who-role">
+                  {ROLE_LABEL[user().role]} · {user().team}
+                </span>
+              </div>
+              <button type="button" class="signout" onClick={signOut}><Icon name="logout" size={16} /><span>Sign out</span></button>
             </div>
           </nav>
           <main>

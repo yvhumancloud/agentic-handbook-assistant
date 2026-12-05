@@ -25,7 +25,7 @@ CAPTION_JS = """text => {
     if (!el) {
         el = document.body.appendChild(document.createElement('div'));
         el.id = 'demo-caption';
-        el.style.cssText = 'position:fixed;bottom:84px;left:calc(50% + 110px);transform:translateX(-50%);z-index:999999;' +
+        el.style.cssText = 'position:fixed;bottom:84px;left:calc(50% + 125px);transform:translateX(-50%);z-index:999999;' +
             'background:#111;color:#fff;padding:10px 18px;border-radius:8px;font:600 16px system-ui;' +
             'max-width:760px;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.3)';
     }
